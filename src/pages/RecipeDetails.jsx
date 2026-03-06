@@ -149,20 +149,35 @@ const RecipeDetails = () => {
 
       if (ratingsError) throw ratingsError;
 
-      if (ratingsData && ratingsData.length > 0) {
-        const totalRating = ratingsData.reduce((sum, r) => sum + r.rating, 0);
-        setAverageRating(totalRating / ratingsData.length);
-      }
-
       const { data: reviewsData, error: reviewsError } = await supabase
         .from('reviews')
-        .select('id')
+        .select('*')
         .eq('recipe_id', id);
 
       if (reviewsError) throw reviewsError;
+
+      const safeRatings = (ratingsData || [])
+        .map((item) => Number(item.rating))
+        .filter((rating) => Number.isFinite(rating));
+
+      const safeReviewRatings = (reviewsData || [])
+        .map((item) => Number(item.rating))
+        .filter((rating) => Number.isFinite(rating));
+
+      const effectiveRatings = safeRatings.length > 0 ? safeRatings : safeReviewRatings;
+
+      if (effectiveRatings.length > 0) {
+        const totalRating = effectiveRatings.reduce((sum, rating) => sum + rating, 0);
+        setAverageRating(totalRating / effectiveRatings.length);
+      } else {
+        setAverageRating(0);
+      }
+
       setTotalReviews(reviewsData?.length || 0);
     } catch (error) {
       console.error('Error fetching ratings and reviews:', error);
+      setAverageRating(0);
+      setTotalReviews(0);
     }
   };
 
